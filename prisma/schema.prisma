@@ -1,0 +1,302 @@
+// Skema awal PRAKOVI — acuan CLAUDE.md Bagian 7.
+// Aturan: setiap model punya id/createdAt/updatedAt; konten berurutan punya `order`;
+// konten yang bisa tayang punya `status`; Post & Artwork punya `slug` unik.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  EDITOR
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ApplicationStatus {
+  NEW
+  IN_REVIEW
+  ACCEPTED
+  REJECTED
+}
+
+enum MessageStatus {
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+enum AccentColor {
+  MAGENTA
+  CYAN
+  GOLD
+}
+
+// ---------- Admin ----------
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  passwordHash       String
+  role               Role      @default(EDITOR)
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  // Dinaikkan saat password direset/diganti, akun dinonaktifkan, atau peran berubah:
+  // semua sesi lama otomatis tidak berlaku.
+  sessionVersion     Int       @default(0)
+  lastLoginAt        DateTime?
+  posts              Post[]
+  mediaAssets        MediaAsset[]
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+// Penghitung rate limit (login admin, form publik). key mis. "login:ip:1.2.3.4".
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+}
+
+// ---------- Pengaturan & konten statis ----------
+
+// Satu baris (id = "default"); semua teks situs yang bisa diubah admin.
+model SiteSetting {
+  id              String   @id @default("default")
+  siteName        String
+  tagline         String?
+  heroEyebrow     String?
+  heroHeadline    String?
+  heroSubheadline String?
+  contactEmail    String?
+  contactPhone    String?
+  address         String?
+  socialLinks     Json?    // { instagram, linkedin, youtube, ... }
+  seoTitle        String?
+  seoDescription  String?
+  logoUrl         String?
+  ogImageUrl      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Stat {
+  id        String   @id @default(cuid())
+  value     String   // teks bebas, mis. "1.500+" atau "BNSP"
+  label     String
+  isVisible Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AboutContent {
+  id        String   @id @default("default")
+  history   String?
+  vision    String?
+  mission   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Pillar {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  icon        String?     // kunci ikon geometris kustom
+  accent      AccentColor @default(CYAN)
+  order       Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Program {
+  id          String        @id @default(cuid())
+  title       String
+  summary     String?
+  description String?
+  imageUrl    String?
+  imageAlt    String?
+  accent      AccentColor   @default(CYAN)
+  status      PublishStatus @default(DRAFT)
+  order       Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+// ---------- Galeri & berita ----------
+
+model Artwork {
+  id        String        @id @default(cuid())
+  slug      String        @unique
+  title     String
+  artist    String
+  category  String
+  year      Int?
+  imageUrl  String
+  imageAlt  String        // wajib diisi di admin
+  width     Int?
+  height    Int?
+  status    PublishStatus @default(DRAFT)
+  order     Int           @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status, category])
+}
+
+model PostCategory {
+  id        String      @id @default(cuid())
+  name      String      @unique
+  slug      String      @unique
+  accent    AccentColor @default(CYAN)
+  posts     Post[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model Post {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  excerpt     String?
+  content     String        // HTML/Markdown; disanitasi saat render
+  coverUrl    String?
+  coverAlt    String?
+  status      PublishStatus @default(DRAFT)
+  publishedAt DateTime?     // jika di masa depan = terjadwal
+  isFeatured  Boolean       @default(false)
+  categoryId  String?
+  category    PostCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  authorId    String?
+  author      User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+// ---------- Orang & organisasi ----------
+
+model BoardMember {
+  id        String        @id @default(cuid())
+  name      String
+  position  String
+  group     String        @default("PENGURUS") // PENGURUS | DEWAN_PAKAR
+  photoUrl  String?
+  photoAlt  String?
+  accent    AccentColor   @default(CYAN)
+  status    PublishStatus @default(DRAFT)
+  order     Int           @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model Partner {
+  id         String        @id @default(cuid())
+  name       String
+  logoUrl    String?
+  websiteUrl String?
+  status     PublishStatus @default(DRAFT)
+  order      Int           @default(0)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+model Faq {
+  id        String        @id @default(cuid())
+  question  String
+  answer    String
+  status    PublishStatus @default(DRAFT)
+  order     Int           @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+// ---------- Data pribadi (UU PDP): hanya tampil di admin ----------
+
+model MembershipApplication {
+  id               String            @id @default(cuid())
+  fullName         String
+  email            String
+  phone            String?
+  city             String?
+  province         String?
+  field            String?           // bidang praktik
+  portfolioUrl     String?
+  motivation       String?
+  privacyConsentAt DateTime          // waktu persetujuan kebijakan privasi
+  directoryConsent Boolean           @default(false) // opsional: bersedia tampil di Direktori Anggota
+  contactConsent   Boolean           @default(false) // opsional & terpisah: kontak ikut ditampilkan
+  status           ApplicationStatus @default(NEW)
+  adminNote        String?
+  memberProfile    MemberProfile?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// Profil direktori: tampil publik HANYA jika publicConsent = true.
+model MemberProfile {
+  id                  String                 @id @default(cuid())
+  displayName         String
+  field               String?
+  city                String?
+  portfolioUrl        String?
+  publicConsent       Boolean                @default(false)
+  publicConsentAt     DateTime?
+  showContactConsent  Boolean                @default(false) // persetujuan terpisah untuk kontak
+  contactEmail        String?
+  contactPhone        String?
+  applicationId       String?                @unique
+  application         MembershipApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@index([publicConsent])
+}
+
+model ContactMessage {
+  id        String        @id @default(cuid())
+  name      String
+  email     String
+  subject   String?
+  message   String
+  status    MessageStatus @default(UNREAD)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ---------- Media ----------
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  storageKey   String   @unique // nama file acak (UUID) di storage
+  url          String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  alt          String?
+  uploadedById String?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

@@ -1,0 +1,23 @@
+# Jangan pernah masukkan rahasia atau data ke image.
+.env
+.env.*
+!.env.example
+uploads
+backups
+
+# Hasil build/instalasi lokal (dibuat ulang di dalam container)
+node_modules
+.next
+src/generated
+*.tsbuildinfo
+next-env.d.ts
+
+# Tidak dibutuhkan saat runtime
+.git
+.gitignore
+.vscode
+.DS_Store
+graphify-out
+assets
+coverage
+npm-debug.log*
