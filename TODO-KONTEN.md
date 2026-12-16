@@ -39,6 +39,9 @@ Klaim publik harus dapat dipertanggungjawabkan. Simpan arsip:
 ## Logo & aset
 - [ ] Logo SVG saat ini hasil **auto-trace** dari raster (warna datar, tepi kurang presisi
       bila diperbesar). Untuk cetak besar (spanduk, baliho) perlu digambar ulang desainer.
+- [ ] Gambar mata di huruf P sudah dihapus atas permintaan pemilik (Des 2026): area mata diisi
+      perpanjangan pita warna P, lensa dipertahankan. Isian ini dibuat otomatis (bidang warna
+      bersudut dari pusat lensa); minta desainer merapikannya saat logo digambar ulang.
 - [ ] Versi logo monokrom belum ada (ikon terlalu detail); footer memakai plat putih.
 - [ ] Sebelum mendaftarkan merek ke DJKI: rapikan logo oleh desainer manusia dan cek
       kemiripan dengan merek lain (logo hasil AI sulit dilindungi hak cipta).
